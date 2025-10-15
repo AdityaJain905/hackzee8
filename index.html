@@ -3,9 +3,6 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-    <meta http-equiv="Pragma" content="no-cache">
-    <meta http-equiv="Expires" content="0">
     <title>Safety Band Dashboard</title>
     <link rel="stylesheet" href="styles.css">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
@@ -26,12 +23,6 @@
                         <span id="connectionText">Connecting...</span>
                         <button class="reconnect-btn" onclick="forceReconnect()" title="Force Reconnect (Ctrl+R)">
                             <i class="fas fa-sync-alt"></i>
-                        </button>
-                        <button class="export-btn" onclick="exportCSV()" title="Export CSV">
-                            <i class="fas fa-file-csv"></i>
-                        </button>
-                        <button class="settings-btn" onclick="openSettings()" title="Settings">
-                            <i class="fas fa-cog"></i>
                         </button>
                     </div>
                     <div class="datetime-display">
@@ -69,8 +60,8 @@
                                     <div class="metric-value" id="heartRate">--</div>
                                     <div class="metric-unit">bpm</div>
                                 </div>
-                                <div class="trend-mini">
-                                    <canvas id="heartRateTrendChart"></canvas>
+                                <div class="chart-mini">
+                                    <canvas id="heartRateChart"></canvas>
                                 </div>
                             </div>
                         </div>
@@ -89,9 +80,6 @@
                                     <div class="progress-circle" id="spo2Circle">
                                         <div class="progress-text" id="spo2Text">--</div>
                                     </div>
-                                </div>
-                                <div class="trend-mini">
-                                    <canvas id="spo2TrendChart"></canvas>
                                 </div>
                             </div>
                         </div>
@@ -112,8 +100,8 @@
                                     <div class="metric-value" id="coLevel">--</div>
                                     <div class="metric-unit">ppm</div>
                                 </div>
-                                <div class="trend-mini">
-                                    <canvas id="coTrendChart"></canvas>
+                                <div class="chart-mini">
+                                    <canvas id="coChart"></canvas>
                                 </div>
                             </div>
                         </div>
@@ -153,9 +141,6 @@
                                     <div class="metric-unit">°C</div>
                                 </div>
                                 <div class="metric-label">Temperature</div>
-                                <div class="trend-mini">
-                                    <canvas id="temperatureTrendChart"></canvas>
-                                </div>
                             </div>
                         </div>
 
@@ -166,9 +151,6 @@
                                     <div class="metric-unit">%</div>
                                 </div>
                                 <div class="metric-label">Humidity</div>
-                                <div class="trend-mini">
-                                    <canvas id="humidityTrendChart"></canvas>
-                                </div>
                             </div>
                         </div>
                     </div>
@@ -177,7 +159,66 @@
                     </div>
                 </section>
                 
-                
+                <!-- Sensor Trends Section -->
+                <section class="dashboard-section trends-section">
+                    <h2><i class="fas fa-chart-line"></i> Sensor Trends</h2>
+                    <div class="trends-grid">
+                        <div class="card trend-card">
+                            <div class="card-header">
+                                <i class="fas fa-heartbeat"></i>
+                                <h3>Heart Rate Trend</h3>
+                            </div>
+                            <div class="trend-chart">
+                                <canvas id="heartRateTrendChart"></canvas>
+                            </div>
+                        </div>
+                        <div class="card trend-card">
+                            <div class="card-header">
+                                <i class="fas fa-lungs"></i>
+                                <h3>SpO2 Trend</h3>
+                            </div>
+                            <div class="trend-chart">
+                                <canvas id="spo2TrendChart"></canvas>
+                            </div>
+                        </div>
+                        <div class="card trend-card">
+                            <div class="card-header">
+                                <i class="fas fa-cloud"></i>
+                                <h3>CO Level Trend</h3>
+                            </div>
+                            <div class="trend-chart">
+                                <canvas id="coTrendChart"></canvas>
+                            </div>
+                        </div>
+                        <div class="card trend-card">
+                            <div class="card-header">
+                                <i class="fas fa-fire"></i>
+                                <h3>Flame Detection</h3>
+                            </div>
+                            <div class="trend-chart">
+                                <canvas id="flameTrendChart"></canvas>
+                            </div>
+                        </div>
+                        <div class="card trend-card">
+                            <div class="card-header">
+                                <i class="fas fa-thermometer-half"></i>
+                                <h3>Temperature Trend</h3>
+                            </div>
+                            <div class="trend-chart">
+                                <canvas id="temperatureTrendChart"></canvas>
+                            </div>
+                        </div>
+                        <div class="card trend-card">
+                            <div class="card-header">
+                                <i class="fas fa-tint"></i>
+                                <h3>Humidity Trend</h3>
+                            </div>
+                            <div class="trend-chart">
+                                <canvas id="humidityTrendChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </section>
             </div>
 
             <!-- Right Sidebar -->
@@ -214,35 +255,6 @@
         </footer>
     </div>
 
-    <!-- Settings Modal -->
-    <div id="settingsModal" class="modal" style="display:none;">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h3><i class="fas fa-cog"></i> Settings</h3>
-                <button class="modal-close" onclick="closeSettings()">&times;</button>
-            </div>
-            <div class="modal-body">
-                <div class="form-row">
-                    <label for="baseUrlInput">Base URL</label>
-                    <input id="baseUrlInput" type="text" placeholder="http://172.24.169.123">
-                </div>
-                <div class="form-row">
-                    <label for="sensorPathInput">Sensor Path</label>
-                    <input id="sensorPathInput" type="text" placeholder="/api/sensors (leave blank to auto)">
-                </div>
-                <div class="form-row">
-                    <label for="heartbeatPathInput">Heartbeat Path</label>
-                    <input id="heartbeatPathInput" type="text" placeholder="/api/esp8266/heartbeat (leave blank to auto)">
-                </div>
-                <div class="hint" id="settingsHint">Tip: Use http, and include port if not 80.</div>
-            </div>
-            <div class="modal-footer">
-                <button onclick="probeEndpoint()" title="Test now"><i class="fas fa-plug"></i> Test</button>
-                <button onclick="saveSettings()" class="primary"><i class="fas fa-save"></i> Save</button>
-            </div>
-        </div>
-    </div>
-
-    <script src="script.js?v=4"></script>
+    <script src="script.js"></script>
 </body>
 </html>

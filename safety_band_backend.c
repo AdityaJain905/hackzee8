@@ -22,8 +22,8 @@ DHT dht(DHTPIN, DHTTYPE);
 // -------------------- BUZZER ALERT CONFIG --------------------
 #define ALERT_BUZZER 14 // GPIO14 = D5
 
-// -------------------- ALERT LED CONFIG --------------------
-#define ALERT_LED 16 // GPIO16 = D0
+// -------------------- BUTTON CONFIG --------------------
+#define ALERT_BUTTON 15 // GPIO15 = D8 
 
 // -------------------- MAX30100 CONFIG --------------------
 PulseOximeter pox;
@@ -32,11 +32,14 @@ uint32_t tsLastReport = 0;
 // -------------------- Web Server --------------------
 ESP8266WebServer server(80);
 
-// -------------------- Alert States --------------------
+// -------------------- Buzzer State --------------------
 bool buzzerActive = false;
 unsigned long buzzerStartTime = 0;
 unsigned long lastBeepToggle = 0;
 bool buzzerState = false;
+
+// -------------------- Global Alert States --------------------
+bool sosAlertActive = false;
 
 void handleRoot() {
   float temperature = dht.readTemperature();
@@ -45,6 +48,7 @@ void handleRoot() {
   int coAnalog = analogRead(CO_ANALOG_PIN);
   float heartRate = pox.getHeartRate();
   float spo2 = pox.getSpO2();
+  int buttonState = digitalRead(ALERT_BUTTON);
 
   String html = "<!DOCTYPE html><html><head><meta http-equiv='refresh' content='2'>";
   html += "<title>NodeMCU Sensor Dashboard</title>";
@@ -55,14 +59,13 @@ void handleRoot() {
   html += "</style></head><body>";
   html += "<h1>NodeMCU Sensor Dashboard</h1>";
 
-  // Show alert banner
-  bool alertActive = (flameValue == LOW || heartRate == 0 || coAnalog > 400);
-  if (alertActive) {
-    html += "<div class='sos'>ALERT ACTIVE!</div>";
+  // Show SOS alert banner
+  if (buttonState == LOW || sosAlertActive) {
+    html += "<div class='sos'>SOS Alert!</div>";
   }
 
   html += "<div class='card'><h3>Heart Rate</h3><p";
-  if (heartRate!=0) html += " class='alert'>Abnormal Heart rate!";
+  if (heartRate == 0) html += " class='alert'>0 bpm - Sensor Failure!";
   else html += ">" + String(heartRate) + " bpm";
   html += "</p></div>";
 
@@ -76,7 +79,7 @@ void handleRoot() {
   html += "</p></div>";
 
   html += "<div class='card'><h3>CO Level</h3><p>" + String(coAnalog) + "</p>";
-  if (coAnalog > 500) html += "<p class='alert'>High CO Level!</p></div>";
+  if (coAnalog > 400) html += "<p class='alert'>High CO Level!</p></div>";
   else html += "<p>Normal Air</p></div>";
 
   html += "</body></html>";
@@ -91,10 +94,8 @@ void setup() {
   dht.begin();
   pinMode(FLAME_PIN, INPUT);
   pinMode(ALERT_BUZZER, OUTPUT);
-  pinMode(ALERT_LED, OUTPUT);
-
-  digitalWrite(ALERT_BUZZER, HIGH); // Buzzer off
-  digitalWrite(ALERT_LED, HIGH);     // LED off
+  pinMode(ALERT_BUTTON, INPUT_PULLUP); 
+  digitalWrite(ALERT_BUZZER, HIGH);
 
   if (!pox.begin()) {
     Serial.println("FAILED to initialize MAX30100. Check connections!");
@@ -122,7 +123,7 @@ void setup() {
 void loop() {
   pox.update();
   server.handleClient();
-  delay(10); // Increased delay to reduce load
+  delay(1);
 
   float temperature = dht.readTemperature();
   float humidity = dht.readHumidity();
@@ -130,26 +131,30 @@ void loop() {
   int coAnalog = analogRead(CO_ANALOG_PIN);
   float heartRate = pox.getHeartRate();
   float spo2 = pox.getSpO2();
+  int buttonState = digitalRead(ALERT_BUTTON);
 
   // -------------------- ALERT CONDITIONS --------------------
   bool triggerAlert = false;
 
   if (flameValue == LOW) {
-    Serial.println("Flame detected!");
+    Serial.println("Flame detected! Starting buzzer alert...");
     triggerAlert = true;
     handleRoot();
     server.handleClient();
-  } else if (heartRate != 0) { //heart rate below 60 and above 120 is considered medically unsafe
-    Serial.println("Abnormal Heart rate!");
+  } else if (heartRate == 0) {
+    Serial.println("Heart Rate failure! Starting buzzer alert...");
     triggerAlert = true;
+    handleRoot();
     server.handleClient();
-  } else if (coAnalog > 500) { //MQ-7 flying fish sensor gives ppm readings, normal levels in cities are from 400-600
-    Serial.println("High CO level detected!");
+  } else if (buttonState == LOW) { // active LOW
+    Serial.println("Manual SOS button pressed!");
     triggerAlert = true;
-    server.handleClient();
+    sosAlertActive = true;
+  } else {
+    sosAlertActive = false;
   }
 
-  // -------------------- Handle buzzer & LED --------------------
+  // -------------------- Handle buzzer --------------------
   if (triggerAlert && !buzzerActive) {
     buzzerActive = true;
     buzzerStartTime = millis();
@@ -158,17 +163,15 @@ void loop() {
 
   if (buzzerActive) {
     unsigned long currentTime = millis();
-    if (currentTime - lastBeepToggle >= 150) {
+    if (currentTime - lastBeepToggle >= 100) {
       buzzerState = !buzzerState;
       digitalWrite(ALERT_BUZZER, buzzerState ? LOW : HIGH);
-      digitalWrite(ALERT_LED, buzzerState ? HIGH : LOW);  // LED flashes opposite to buzzer
       lastBeepToggle = currentTime;
     }
     if (currentTime - buzzerStartTime >= 5000) {
       buzzerActive = false;
       digitalWrite(ALERT_BUZZER, HIGH);
-      digitalWrite(ALERT_LED, HIGH);
-      Serial.println("Alert finished.");
+      Serial.println("Buzzer alert finished.");
     }
   }
 
@@ -179,7 +182,8 @@ void loop() {
     Serial.print(" % | Temp: "); Serial.print(temperature);
     Serial.print(" °C | Humidity: "); Serial.print(humidity);
     Serial.print(" | Flame: "); Serial.print(flameValue == LOW ? "Flame detected!" : "No flame");
-    Serial.print(" | CO Level: "); Serial.println(coAnalog);
+    Serial.print(" | CO Level: "); Serial.print(coAnalog);
+    Serial.print(" | Button: "); Serial.println(buttonState == LOW ? "Pressed" : "Not pressed");
     tsLastReport = millis();
   }
 }
